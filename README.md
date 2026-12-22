@@ -3,7 +3,7 @@
 **Plugin Name:** JPKCom CF7 Upload Path  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-cf7-upload-path  
 **Description:** Changes the default CF7 upload path string to a safe value.  
-**Version:** 1.0.12  
+**Version:** 1.1.0  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
 **Contributors:** JPKCom  
@@ -13,7 +13,7 @@
 **Tested up to:** 7.2  
 **Requires PHP:** 8.3  
 **Network:** true  
-**Stable tag:** 1.0.12  
+**Stable tag:** 1.1.0  
 **License:** GPL-2.0-or-later  
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Update URI:** https://github.com/JPKCom/jpkcom-cf7-upload-path
@@ -71,7 +71,7 @@ For more details visit: https://contactform7.com/file-uploading-and-attachment/
 
 ## Changelog
 
-### 1.1.0 (unreleased)
+### 1.1.0
 * Fixed: with a relative path in `WPCF7_UPLOADS_TMP_DIR`, as the README showed it, the plugin created an empty directory in the web root (or in `wp-admin`) and wrote no guards into the one Contact Form 7 really uses below `wp-content`. Both now use the same directory. An empty directory left behind by an earlier version can be deleted by hand
 * Fixed: when a guard file could not be written, the plugin waited a full day before trying again. It now tries again after an hour, and at once when the path has changed
 * Changed: the upload directory itself only gets an `.htaccess`. Contact Form 7 deleted the `index.php` and `web.config` there within a minute anyway. `.ht.private` above it keeps all three
