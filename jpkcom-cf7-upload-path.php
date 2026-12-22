@@ -2,7 +2,7 @@
 /*
 Plugin Name: JPKCom CF7 Upload Path
 Plugin URI: https://github.com/JPKCom/jpkcom-cf7-upload-path
-Description: Changes the default CF7 upload path string to a save value.
+Description: Changes the default CF7 upload path string to a safe value.
 Version: 1.0.12
 Author: Jean Pierre Kolb <jpk@jpkc.com>
 Author URI: https://www.jpkc.com
@@ -62,10 +62,11 @@ add_action( 'init', static function (): void {
 }, 5 );
 
 /**
- * Move Contact Form 7's temporary upload directory out of the web root.
+ * Move Contact Form 7's temporary uploads into a protected directory.
  *
- * Points `WPCF7_UPLOADS_TMP_DIR` at a protected `.ht.private` location inside
- * `wp-content` so uploaded files are not served directly.
+ * Points `WPCF7_UPLOADS_TMP_DIR` at a `.ht.private` location inside
+ * `wp-content`. That is still inside the web root; what keeps the files from
+ * being served are the access guards below and server rules for dot paths.
  *
  * @since 1.0.0
  */
@@ -121,48 +122,57 @@ function jpkcom_cf7_upload_path_guard_files(): array {
  * instead of an inherited coincidence. Runs on activation and re-verifies once
  * a day, so a deleted guard file heals itself.
  *
- * @since 1.0.4
+ * The upload directory itself only gets the `.htaccess`: Contact Form 7 empties
+ * it on every shutdown and spares nothing but that file. The full set goes into
+ * the `.ht.private` parent, which Contact Form 7 does not touch.
  *
- * @return void
+ * @since 1.0.4
+ * @since 1.1.0 Resolves a relative WPCF7_UPLOADS_TMP_DIR like Contact Form 7,
+ *              reports whether the guards are in place.
+ *
+ * @return bool False when a guard is missing and could not be written, so that
+ *              it is worth trying again. True when all are there, and also when
+ *              the directory is none this plugin guards.
  */
-function jpkcom_cf7_upload_path_protect_dir(): void {
-    if ( ! defined( 'WPCF7_UPLOADS_TMP_DIR' ) ) {
-        return;
-    }
-
-    $target = (string) WPCF7_UPLOADS_TMP_DIR;
+function jpkcom_cf7_upload_path_protect_dir(): bool {
+    $target = jpkcom_cf7_upload_path_target();
 
     if ( ! wp_mkdir_p( $target ) ) {
-        return;
+        return false;
     }
 
-    // Containment check: only ever write inside wp-content, even if the
-    // constant was redefined elsewhere to point somewhere unexpected.
     $content_dir = realpath( WP_CONTENT_DIR );
     $real_target = realpath( $target );
 
     if ( false === $content_dir || false === $real_target ) {
-        return;
+        return false;
     }
 
+    // Containment check: only ever write below wp-content, even if the constant
+    // was defined elsewhere to point somewhere unexpected. wp-content itself is
+    // out as well: a deny rule there would take the whole site down.
     $content_dir = rtrim( $content_dir, '/\\' ) . DIRECTORY_SEPARATOR;
 
-    if ( ! str_starts_with( $real_target . DIRECTORY_SEPARATOR, $content_dir ) ) {
-        return;
+    if ( ! str_starts_with( $real_target, $content_dir ) ) {
+        return true;
     }
+
+    $guards = jpkcom_cf7_upload_path_guard_files();
+    $dirs   = [ $real_target => [ '.htaccess' => $guards['.htaccess'] ] ];
 
     // Guard the whole subtree this plugin introduces, not just the leaf: the
     // parent '.ht.private' is ours too, and protecting it stops traversal into
     // any sibling directory a future version might add.
     $private_root = realpath( WP_CONTENT_DIR . '/.ht.private' );
-    $dirs         = [ $real_target ];
 
-    if ( false !== $private_root && str_starts_with( $private_root . DIRECTORY_SEPARATOR, $content_dir ) ) {
-        $dirs[] = $private_root;
+    if ( false !== $private_root && str_starts_with( $private_root, $content_dir ) ) {
+        $dirs[ $private_root ] = $guards;
     }
 
-    foreach ( array_unique( $dirs ) as $dir ) {
-        foreach ( jpkcom_cf7_upload_path_guard_files() as $name => $contents ) {
+    $complete = true;
+
+    foreach ( $dirs as $dir => $files ) {
+        foreach ( $files as $name => $contents ) {
             $file = $dir . DIRECTORY_SEPARATOR . $name;
 
             // Never clobber an existing guard – CF7 maintains its own
@@ -171,16 +181,38 @@ function jpkcom_cf7_upload_path_protect_dir(): void {
                 continue;
             }
 
-            @file_put_contents( $file, $contents, LOCK_EX );
+            if ( false === @file_put_contents( $file, $contents, LOCK_EX ) ) {
+                $complete = false;
+            }
         }
     }
+
+    return $complete;
+}
+
+
+/**
+ * The directory Contact Form 7 uses for the configured upload path.
+ *
+ * Contact Form 7 joins the constant with `wp-content` (`wpcf7_upload_tmp_dir()`
+ * in its includes/file.php), so a relative value such as `my-tmp-dir` means
+ * `wp-content/my-tmp-dir`. An absolute path stays as it is.
+ *
+ * @since 1.1.0
+ *
+ * @return string Absolute path.
+ */
+function jpkcom_cf7_upload_path_target(): string {
+    return path_join( WP_CONTENT_DIR, (string) WPCF7_UPLOADS_TMP_DIR );
 }
 
 register_activation_hook( __FILE__, 'jpkcom_cf7_upload_path_protect_dir' );
 
 /**
  * Re-verify the guards periodically without touching the filesystem on every
- * request. The transient read is cheap; the filesystem work happens once a day.
+ * request. The transient read is cheap; the filesystem work happens once a day,
+ * or once an hour while a guard cannot be written. The transient holds the
+ * directory it stands for, so a changed path is guarded at once.
  *
  * Priority 20 keeps this after CF7's own `wpcf7_init_uploads()` (priority 10),
  * so CF7 creates the directory first and we only fill in what is missing.
@@ -188,11 +220,13 @@ register_activation_hook( __FILE__, 'jpkcom_cf7_upload_path_protect_dir' );
  * @since 1.0.4
  */
 add_action( 'wpcf7_init', static function (): void {
-    if ( get_transient( 'jpkcom_cf7_upload_path_guarded' ) ) {
+    $target = jpkcom_cf7_upload_path_target();
+
+    if ( get_transient( 'jpkcom_cf7_upload_path_guarded' ) === $target ) {
         return;
     }
 
-    jpkcom_cf7_upload_path_protect_dir();
+    $complete = jpkcom_cf7_upload_path_protect_dir();
 
-    set_transient( 'jpkcom_cf7_upload_path_guarded', true, DAY_IN_SECONDS );
+    set_transient( 'jpkcom_cf7_upload_path_guarded', $target, $complete ? DAY_IN_SECONDS : HOUR_IN_SECONDS );
 }, 20 );

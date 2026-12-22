@@ -2,7 +2,7 @@
 
 **Plugin Name:** JPKCom CF7 Upload Path  
 **Plugin URI:** https://github.com/JPKCom/jpkcom-cf7-upload-path  
-**Description:** Changes the default CF7 upload path string to a save value.  
+**Description:** Changes the default CF7 upload path string to a safe value.  
 **Version:** 1.0.12  
 **Author:** Jean Pierre Kolb <jpk@jpkc.com>  
 **Author URI:** https://www.jpkc.com  
@@ -18,17 +18,39 @@
 **License URI:** https://www.gnu.org/licenses/gpl-2.0.html  
 **Update URI:** https://github.com/JPKCom/jpkcom-cf7-upload-path
 
-Changes the default CF7 upload path string to a save value.
+Changes the default CF7 upload path string to a safe value.
 
 
 ## Description
 
-Changes the default CF7 upload path string to a save value.
+Changes the default CF7 upload path string to a safe value.
+
+Contact Form 7 stores the files of a form submission in a temporary directory until the mail is sent, and deletes them at the end of the request. This plugin moves that directory to `wp-content/.ht.private/uploads/wpcf7_uploads` and writes access guards for it: `.htaccess`, `index.php` and `web.config` into `.ht.private`, and `.htaccess` into the upload directory itself. (Contact Form 7 empties the upload directory regularly and only keeps the `.htaccess` there.)
+
+### Protection depends on the server
+
+The directory is inside `wp-content` and therefore inside the web root. What keeps the files from being served:
+
+- **Apache:** the `.htaccess` files, provided that the host allows them (`AllowOverride`). Without that they have no effect.
+- **nginx:** ignores `.htaccess`. A rule that denies paths starting with a dot is needed, as many configurations have it:
+
+```nginx
+location ~ /\. {
+    deny all;
+}
+```
+
+If you use a rule for certificate validation under `/.well-known/`, keep it before this one.
+
+### Using another directory
+
+Define the path in your `wp-config.php`. The plugin then uses it instead of its own:
 
 ```php
-<?php
-define( 'WPCF7_UPLOADS_TMP_DIR', 'your-custom-tmp-dir' );
+define( 'WPCF7_UPLOADS_TMP_DIR', '/absolute/path/to/wp-content/your-custom-tmp-dir' );
 ```
+
+A relative value such as `your-custom-tmp-dir` means a directory below `wp-content`, as in Contact Form 7. The plugin puts an `.htaccess` into it. Directories outside `wp-content` get no guards. Do not use a directory that holds other files: Contact Form 7 deletes everything in it that is older than a minute.
 
 For more details visit: https://contactform7.com/file-uploading-and-attachment/
 
@@ -48,6 +70,12 @@ For more details visit: https://contactform7.com/file-uploading-and-attachment/
 
 
 ## Changelog
+
+### 1.1.0 (unreleased)
+* Fixed: with a relative path in `WPCF7_UPLOADS_TMP_DIR`, as the README showed it, the plugin created an empty directory in the web root (or in `wp-admin`) and wrote no guards into the one Contact Form 7 really uses below `wp-content`. Both now use the same directory. An empty directory left behind by an earlier version can be deleted by hand
+* Fixed: when a guard file could not be written, the plugin waited a full day before trying again. It now tries again after an hour, and at once when the path has changed
+* Changed: the upload directory itself only gets an `.htaccess`. Contact Form 7 deleted the `index.php` and `web.config` there within a minute anyway. `.ht.private` above it keeps all three
+* Docs: the README explains what the protection depends on (`.htaccess` support on Apache, a rule for dot paths on nginx) and no longer suggests that the directory is outside the web root
 
 ### 1.0.12
 * Fixed: a JPKCom plugin installed as a Git worktree or submodule, where `.git` is a file rather than a folder, is now recognised as a version-control checkout and is no longer offered the release package, which would have replaced the working tree. WordPress 7.2's own automatic updater checks the same way (updater 1.5.1)

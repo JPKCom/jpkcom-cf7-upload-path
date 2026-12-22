@@ -23,9 +23,10 @@ Main file (jpkcom-cf7-upload-path.php)
 ├── init @ priority 5: boot JPKComGitPluginUpdater
 ├── define WPCF7_UPLOADS_TMP_DIR = WP_CONTENT_DIR . '/.ht.private/uploads/wpcf7_uploads' (guarded)
 ├── jpkcom_cf7_upload_path_guard_files()   → .htaccess / index.php / web.config bodies
-├── jpkcom_cf7_upload_path_protect_dir()   → mkdir + containment check + write missing guards
+├── jpkcom_cf7_upload_path_target()        → the configured path, resolved like CF7 does
+├── jpkcom_cf7_upload_path_protect_dir()   → mkdir + containment check + write missing guards; false = try again
 ├── register_activation_hook               → write guards on activation
-└── wpcf7_init @ priority 20               → re-verify once a day (transient-gated, after CF7's own init)
+└── wpcf7_init @ priority 20               → re-verify once a day, after a failure once an hour (after CF7's own init)
 ```
 
 ---
@@ -34,9 +35,13 @@ Main file (jpkcom-cf7-upload-path.php)
 
 | Constant defined | Value | Effect |
 |------------------|-------|--------|
-| `WPCF7_UPLOADS_TMP_DIR` | `WP_CONTENT_DIR . '/.ht.private/uploads/wpcf7_uploads'` | CF7 stores temp uploads outside the web root |
+| `WPCF7_UPLOADS_TMP_DIR` | `WP_CONTENT_DIR . '/.ht.private/uploads/wpcf7_uploads'` | CF7 stores temp uploads in a guarded directory (inside the web root) |
 
 The define is guarded with `! defined()` so an existing definition is not overwritten; no intermediate global-scope variable is used.
+
+**A relative value means `wp-content/<value>`.** CF7 resolves the constant with `path_join( WP_CONTENT_DIR, … )` (`wpcf7_upload_tmp_dir()`, `includes/file.php:325` in 6.2.6); `jpkcom_cf7_upload_path_target()` does the same. Up to 1.0.12 the plugin used the value as it was, i.e. relative to the current directory.
+
+**The transient `jpkcom_cf7_upload_path_guarded` holds the path it stands for** (up to 1.0.12: `true`), so a changed path and an update are checked at once. It lives a day, or an hour if a guard could not be written.
 
 ---
 
@@ -56,6 +61,7 @@ jpkcom-cf7-upload-path/
 ├── jpkcom-cf7-upload-path.php    ← Main: header, constant, CF7 path define, updater bootstrap
 ├── includes/
 │   └── class-plugin-updater.php  ← GitHub auto-updater (namespace: JPKComCf7UploadPathGitUpdate)
+├── tests/                        ← Run by CI, excluded from the release ZIP
 ├── .github/workflows/release.yml ← Build ZIP, manifest, PHPDoc, deploy to gh-pages (on tag push)
 ├── phpdoc.xml                    ← phpDocumentor config
 ├── README.md                     ← Public readme (source for the WP plugin modal)
@@ -100,8 +106,8 @@ Triggered by **pushing a `v*` tag**; the workflow creates the GitHub release aut
 - `declare(strict_types=1)` in every PHP file
 - Guarded constant define (no overwrite, no global-scope leak)
 - Upload path resolves under `wp-content/.ht.private` (inside the document root, protected by the guards below)
-- Plugin writes its own `.htaccess` / `index.php` / `web.config` into the upload dir **and** its `.ht.private` parent
-- Guard writes are containment-checked: nothing is written unless the resolved path is inside `WP_CONTENT_DIR`
+- Plugin writes its own `.htaccess` / `index.php` / `web.config` into `.ht.private`, and `.htaccess` into the upload dir. Not more there: CF7's `wpcf7_cleanup_upload_files()` runs on every shutdown and deletes everything older than 60 s except `.htaccess`
+- Guard writes are containment-checked: nothing is written unless the resolved path is below `WP_CONTENT_DIR`. `wp-content` itself is excluded: an empty constant resolves to it, and a deny rule there would take the site down
 - Existing guard files are never overwritten (CF7 maintains its own `.htaccess`; admins may harden further)
 - Updater: SHA256 verification + URL validation (audited separately)
 
@@ -114,7 +120,15 @@ The protection used to be inherited rather than owned, from two facts this plugi
 
 Important: the `.ht.` prefix does **not** by itself trigger Apache's stock `<FilesMatch "^\.ht">` rule. That rule matches the requested *file name*, not the directories above it, so `.ht.private/…/file.pdf` is not covered by it. The prefix helps only where the server denies dot-*paths*.
 
+Measured with an uploaded file and real servers (2026-12): Apache with `AllowOverride All` answers 403, with `AllowOverride None` 200; nginx with a rule for `/\.ht` or all dot paths 403, without one 200 as soon as the nginx user may read the file (CF7 sets uploads to mode 0400).
+
 Writing the guards in this plugin makes the protection a property of the plugin. On nginx, `.htaccess` still does nothing — there the dot-segment rule (or an explicit `location` deny) remains the real control.
+
+---
+
+## Tests
+
+`php tests/test-guards.php` runs without WordPress on a real temporary directory, one PHP process per scenario: default, relative, absolute, empty and outside paths, a directory that cannot be created, and the transient of an older version. Red against 1.0.12.
 
 ---
 
