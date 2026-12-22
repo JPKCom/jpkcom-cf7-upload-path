@@ -134,7 +134,7 @@
             <dt class="phpdocumentor-table-of-contents__entry -constant -public">
     <a class="" href="namespaces/default.html#constant_JPKCOM_CF7_UPLOAD_PATH_VERSION">JPKCOM_CF7_UPLOAD_PATH_VERSION</a>
     <span>
-        &nbsp;: mixed&nbsp;= &#039;1.0.12&#039;                            </span>
+        &nbsp;: mixed&nbsp;= &#039;1.1.0&#039;                            </span>
 </dt>
 
             <dt class="phpdocumentor-table-of-contents__entry -constant -public">
@@ -164,9 +164,16 @@
             <dt class="phpdocumentor-table-of-contents__entry -function -">
     <a class="" href="namespaces/default.html#function_jpkcom_cf7_upload_path_protect_dir">jpkcom_cf7_upload_path_protect_dir()</a>
     <span>
-                                &nbsp;: void    </span>
+                                &nbsp;: bool    </span>
 </dt>
 <dd>Ensure the CF7 temporary upload directory carries its own access protection.</dd>
+
+            <dt class="phpdocumentor-table-of-contents__entry -function -">
+    <a class="" href="namespaces/default.html#function_jpkcom_cf7_upload_path_target">jpkcom_cf7_upload_path_target()</a>
+    <span>
+                                &nbsp;: string    </span>
+</dt>
+<dd>The directory Contact Form 7 uses for the configured upload path.</dd>
 
     </dl>
 
@@ -197,7 +204,7 @@
     <span class="phpdocumentor-signature__visibility">public</span>
         <span class="phpdocumentor-signature__type">mixed</span>
     <span class="phpdocumentor-signature__name">JPKCOM_CF7_UPLOAD_PATH_VERSION</span>
-    = <span class="phpdocumentor-signature__default-value">&#039;1.0.12&#039;</span>
+    = <span class="phpdocumentor-signature__default-value">&#039;1.1.0&#039;</span>
 </code>
 
 
@@ -217,7 +224,7 @@
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-cf7-upload-path.php"><a href="files/jpkcom-cf7-upload-path.html">jpkcom-cf7-upload-path.php</a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">73</span>
+    <span class="phpdocumentor-element-found-in__line">74</span>
 
     </aside>
 
@@ -254,7 +261,7 @@
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-cf7-upload-path.php"><a href="files/jpkcom-cf7-upload-path.html">jpkcom-cf7-upload-path.php</a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">84</span>
+    <span class="phpdocumentor-element-found-in__line">85</span>
 
     </aside>
 
@@ -302,7 +309,7 @@
     <aside class="phpdocumentor-element-found-in">
     <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-cf7-upload-path.php"><a href="files/jpkcom-cf7-upload-path.html">jpkcom-cf7-upload-path.php</a></abbr>
     :
-    <span class="phpdocumentor-element-found-in__line">128</span>
+    <span class="phpdocumentor-element-found-in__line">137</span>
 
     </aside>
 
@@ -311,7 +318,7 @@
     
     <code class="phpdocumentor-code phpdocumentor-signature ">
     <span class="phpdocumentor-signature__visibility"></span>
-                    <span class="phpdocumentor-signature__name">jpkcom_cf7_upload_path_protect_dir</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">void</span></code>
+                    <span class="phpdocumentor-signature__name">jpkcom_cf7_upload_path_protect_dir</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">bool</span></code>
 
         <section class="phpdocumentor-description"><p>This plugin picks the upload location, so it should also guarantee that the
 location is unreachable over HTTP. Until now that guarantee was borrowed from
@@ -329,6 +336,9 @@ directories above it, so <code class="prettyprint">.ht.private/…/file.pdf</cod
 <p>Writing the guards here makes the protection a property of this plugin
 instead of an inherited coincidence. Runs on activation and re-verifies once
 a day, so a deleted guard file heals itself.</p>
+<p>The upload directory itself only gets the <code class="prettyprint">.htaccess</code>: Contact Form 7 empties
+it on every shutdown and spares nothing but that file. The full set goes into
+the <code class="prettyprint">.ht.private</code> parent, which Contact Form 7 does not touch.</p>
 </section>
 
     
@@ -346,9 +356,78 @@ a day, so a deleted guard file heals itself.</p>
                                             <span class="phpdocumentor-tag-link">1.0.4</span>
                                                                                                         
                                     </dd>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.1.0</span>
+                                                                                                            <section class="phpdocumentor-description"><p>Resolves a relative WPCF7_UPLOADS_TMP_DIR like Contact Form 7,
+reports whether the guards are in place.</p>
+</section>
+
+                                    </dd>
                         </dl>
 
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">bool</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>False when a guard is missing and could not be written, so that
+it is worth trying again. True when all are there, and also when
+the directory is none this plugin guards.</p>
+</section>
+
+            </section>
+
+</article>
+                    <article class="phpdocumentor-element -function - ">
+    <h4 class="phpdocumentor-element__name" id="function_jpkcom_cf7_upload_path_target">
+        jpkcom_cf7_upload_path_target()
+        <a href="namespaces/default.html#function_jpkcom_cf7_upload_path_target" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h4>
+    <aside class="phpdocumentor-element-found-in">
+    <abbr class="phpdocumentor-element-found-in__file" title="jpkcom-cf7-upload-path.php"><a href="files/jpkcom-cf7-upload-path.html">jpkcom-cf7-upload-path.php</a></abbr>
+    :
+    <span class="phpdocumentor-element-found-in__line">205</span>
+
+    </aside>
+
+        <p class="phpdocumentor-summary">The directory Contact Form 7 uses for the configured upload path.</p>
+
     
+    <code class="phpdocumentor-code phpdocumentor-signature ">
+    <span class="phpdocumentor-signature__visibility"></span>
+                    <span class="phpdocumentor-signature__name">jpkcom_cf7_upload_path_target</span><span>(</span><span>)</span><span> : </span><span class="phpdocumentor-signature__response_type">string</span></code>
+
+        <section class="phpdocumentor-description"><p>Contact Form 7 joins the constant with <code class="prettyprint">wp-content</code> (<code class="prettyprint">wpcf7_upload_tmp_dir()</code>
+in its includes/file.php), so a relative value such as <code class="prettyprint">my-tmp-dir</code> means
+<code class="prettyprint">wp-content/my-tmp-dir</code>. An absolute path stays as it is.</p>
+</section>
+
+    
+    
+    <h5 class="phpdocumentor-tag-list__heading" id="function_jpkcom_cf7_upload_path_target_tags">
+        Tags
+        <a href="namespaces/default.html#function_jpkcom_cf7_upload_path_target_tags" class="headerlink"><i class="fas fa-link"></i></a>
+
+    </h5>
+    <dl class="phpdocumentor-tag-list">
+                    <dt class="phpdocumentor-tag-list__entry">
+                <span class="phpdocumentor-tag__name">since</span>
+            </dt>
+                            <dd class="phpdocumentor-tag-list__definition">
+                                            <span class="phpdocumentor-tag-link">1.1.0</span>
+                                                                                                        
+                                    </dd>
+                        </dl>
+
+            <section>
+        <h5 class="phpdocumentor-return-value__heading">Return values</h5>
+        <span class="phpdocumentor-signature__response_type">string</span>
+                    &mdash;
+                <section class="phpdocumentor-description"><p>Absolute path.</p>
+</section>
+
+            </section>
+
 </article>
             </section>
 

@@ -1,7 +1,42 @@
-<p>Changes the default CF7 upload path string to a save value.</p>
-<div class="sourceCode" id="cb1"><pre
-class="sourceCode php"><code class="sourceCode php"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">&lt;?php</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">define</span>( <span class="st">&#39;WPCF7_UPLOADS_TMP_DIR&#39;</span><span class="ot">,</span> <span class="st">&#39;your-custom-tmp-dir&#39;</span> )<span class="ot">;</span></span></code></pre></div>
+<p>Changes the default CF7 upload path string to a safe value.</p>
+<p>Contact Form 7 stores the files of a form submission in a temporary
+directory until the mail is sent, and deletes them at the end of the
+request. This plugin moves that directory to
+<code>wp-content/.ht.private/uploads/wpcf7_uploads</code> and writes
+access guards for it: <code>.htaccess</code>, <code>index.php</code> and
+<code>web.config</code> into <code>.ht.private</code>, and
+<code>.htaccess</code> into the upload directory itself. (Contact Form 7
+empties the upload directory regularly and only keeps the
+<code>.htaccess</code> there.)</p>
+<h3 id="protection-depends-on-the-server">Protection depends on the
+server</h3>
+<p>The directory is inside <code>wp-content</code> and therefore inside
+the web root. What keeps the files from being served:</p>
+<ul>
+<li><strong>Apache:</strong> the <code>.htaccess</code> files, provided
+that the host allows them (<code>AllowOverride</code>). Without that
+they have no effect.</li>
+<li><strong>nginx:</strong> ignores <code>.htaccess</code>. A rule that
+denies paths starting with a dot is needed, as many configurations have
+it:</li>
+</ul>
+<pre class="nginx"><code>location ~ /\. {
+    deny all;
+}</code></pre>
+<p>If you use a rule for certificate validation under
+<code>/.well-known/</code>, keep it before this one.</p>
+<h3 id="using-another-directory">Using another directory</h3>
+<p>Define the path in your <code>wp-config.php</code>. The plugin then
+uses it instead of its own:</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode php"><code class="sourceCode php"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">define</span>( <span class="st">&#39;WPCF7_UPLOADS_TMP_DIR&#39;</span><span class="ot">,</span> <span class="st">&#39;/absolute/path/to/wp-content/your-custom-tmp-dir&#39;</span> )<span class="ot">;</span></span></code></pre></div>
+<p>A relative value such as <code>your-custom-tmp-dir</code> means a
+directory below <code>wp-content</code>, as in Contact Form 7. The
+plugin puts an <code>.htaccess</code> into it. Contact Form 7 does not
+accept a directory outside <code>wp-content</code>: it then uses its
+standard directory in the uploads folder, which this plugin does not
+guard. Do not use a directory that holds other files: Contact Form 7
+deletes everything in it that is older than a minute.</p>
 <p>For more details visit:
 https://contactform7.com/file-uploading-and-attachment/</p>
 <h3 id="documentation">Documentation</h3>
